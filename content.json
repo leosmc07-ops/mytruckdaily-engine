@@ -1,0 +1,142 @@
+{
+  "brand": {
+    "name": "MY TRUCK DAILY",
+    "display_name": "My Truck Daily",
+    "wordmark": [
+      "MY TRUCK",
+      "DAILY"
+    ],
+    "handle": "@mytruckdaily",
+    "tagline": "US freight news, daily"
+  },
+  "reel": {
+    "source": "FreightWaves",
+    "source_title": "Reefer Rejections DOUBLE YoY: Holiday Capacity Crisis Looms",
+    "source_url": "https://www.freightwaves.com/news/reefer-rejections-double-yoy-holiday-capacity-crisis-looms",
+    "kicker": "CAPACITY ALERT",
+    "headline": "Reefer carriers are turning down nearly 1 in 4 loads",
+    "voiceover": "Truck capacity is tightening fast heading into the holidays. Refrigerated carriers are now rejecting about 23% of contract loads. That's the highest this year, and roughly double this time last year. Van spot rates are averaging $3.59 a mile, well above contract. Shippers, expect higher costs. Carriers, the market is turning your way. Follow My Truck Daily for more.",
+    "clips": [
+      {
+        "pixabay": 235031,
+        "start": 4.0,
+        "fx": 0.5,
+        "backup": {
+          "commons": "File:The Atchafalaya Basin Bridge And Whiskey Bay Pilot Channel Drone Video.webm",
+          "start": 0.3,
+          "fx": 0.5
+        }
+      },
+      {
+        "pixabay": 209542,
+        "start": 20.0,
+        "fx": 0.5,
+        "backup": {
+          "commons": "File:Drone video of South of the Border - World Famous Roadside Attraction.webm",
+          "start": 2.0,
+          "fx": 0.5
+        }
+      },
+      {
+        "pixabay": 53125,
+        "start": 6.5,
+        "fx": 0.5,
+        "backup": {
+          "commons": "File:The Atchafalaya Basin Bridge And Whiskey Bay Pilot Channel Drone Video.webm",
+          "start": 10.0,
+          "fx": 0.5
+        }
+      },
+      {
+        "pixabay": 206221,
+        "start": 3.0,
+        "fx": 0.35,
+        "backup": {
+          "commons": "File:OR58 Truck Recovery drone video.webm",
+          "start": 2.0,
+          "fx": 0.5
+        }
+      },
+      {
+        "pixabay": 209541,
+        "start": 9.0,
+        "fx": 0.5,
+        "backup": {
+          "commons": "File:The Atchafalaya Basin Bridge And Whiskey Bay Pilot Channel Drone Video.webm",
+          "start": 21.3,
+          "fx": 0.5
+        }
+      }
+    ]
+  },
+  "news": {
+    "source": "FreightWaves",
+    "source_title": "Fewer crashes in 2026 won't necessarily make December any safer",
+    "source_url": "https://www.freightwaves.com/news/fewer-crashes-in-2026-wont-necessarily-make-december-any-safer",
+    "kicker": "SAFETY",
+    "date": "NOV 26, 2026",
+    "cover_headline": "Truck crashes are down. December risk isn't.",
+    "cover_sub": "Federal crash data looks better than in 2022, but the holiday stretch is still the danger zone.",
+    "slides": [
+      {
+        "kicker": "THE NUMBERS",
+        "stat": "-10.5%",
+        "stat_label": "Federal recordable crashes, 2025 vs. 2022",
+        "body": "About 178,500 crashes in 2025, down from roughly 199,400 three years earlier.",
+        "photo": {
+          "openverse": "257160f8-d684-473a-9c2f-1592f0bc8af7",
+          "fx": 0.42,
+          "fy": 0.5
+        }
+      },
+      {
+        "kicker": "THE CATCH",
+        "stat": "-11.4%",
+        "stat_label": "Carriers with operating authority over the same period",
+        "body": "Fewer trucks on the road means fewer crashes. Per carrier, the total is basically flat.",
+        "photo": {
+          "commons": "File:Rainy Truck Stop — Portage, Indiana (7695522180).jpg",
+          "fx": 0.35,
+          "fy": 0.5
+        }
+      },
+      {
+        "kicker": "THE REAL WIN",
+        "stat": "-25%",
+        "stat_label": "Fatal truck crashes, 2025 vs. 2022",
+        "body": "Deadly crashes fell more than twice as fast as carriers left the market.",
+        "photo": {
+          "commons": "File:Climbing the hill (49566193236).jpg",
+          "fx": 0.45,
+          "fy": 0.5
+        }
+      }
+    ],
+    "cta_title": "Drive safe this holiday season.",
+    "cta_body": "Follow for daily US trucking news, rates and regulation in 60 seconds.",
+    "cover_photo": {
+      "commons": "File:Highway 395, Indio, United States (Unsplash).jpg",
+      "fx": 0.3,
+      "fy": 0.5
+    },
+    "cta_photo": {
+      "commons": "File:An Evening Under the Stars (7798013056).jpg",
+      "fx": 0.3,
+      "fy": 0.5
+    }
+  },
+  "diesel": {
+    "cover_photo": {
+      "pixabay": 460432,
+      "fx": 0.5,
+      "fy": 0.35,
+      "commons": "File:Highway 5 (23907406419).jpg"
+    },
+    "takeaway_photo": {
+      "pixabay": 3401529,
+      "fx": 0.4,
+      "fy": 0.5,
+      "openverse": "cbbc4d0c-b824-4401-8123-720331abc279"
+    }
+  }
+}

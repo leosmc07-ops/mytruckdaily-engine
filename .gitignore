@@ -1,0 +1,14 @@
+.env
+.env.*
+*.env
+.venv/
+__pycache__/
+*.pyc
+cache/
+dl/
+preview/
+out/
+tmp/
+*.log
+.pytest_cache/
+supabase/.temp/
