@@ -8,7 +8,7 @@ Instagram only for now (`POST_TO_FACEBOOK=false`; the Facebook code is kept for 
 | Slot | Post | What |
 |---|---|---|
 | **07:30** | carousel | **Tuesday:** diesel carousel (EIA weekly retail diesel). **Other days:** alternates a **news** carousel (2 stat slides + "What this means for drivers") and a **dispatch / business tip** carousel. |
-| **18:00** | reel | 30 s news reel (voiceover, kinetic captions, original music). Falls back to a news carousel. |
+| **18:00** | reel | 30 s news reel (voiceover, kinetic captions, original music; each landscape clip shown whole over a blurred copy of itself). Falls back to a news carousel. |
 
 There are no other slots (the old 12:00 / 17:00 / 20:00 slots never existed in Supabase or GitHub and are not in the code).
 
