@@ -19,6 +19,29 @@ PHOTO_TAGS = re.compile(r"\b(trucks?|lorry|lorries|semi|trailer|freight|cargo|lo
                         r"road|interstate|diesel|fuel|driver|transport|shipping|delivery|dock|container)\b", re.I)
 
 
+CLIP_BLOCK = re.compile(r"\b(ports?|harbou?rs?|container (yard|terminal|ship)s?|ships?|cargo ship|vessels?|maritime|"
+                        r"cranes?|gantry|rail|railway|railroad|trains?|airplanes?|aircraft|airport|boats?|farms?|"
+                        r"farmer|tractor(?![- ]?trailer)|rain|rainy|windshield|wipers?|toys?|lego|models?|cartoon|"
+                        r"animation|3d|render(ing)?|"
+                        # trucks that aren't over-the-road freight
+                        r"military|army|unimog|mining|mine|quarry|dump truck|tipper|fire ?truck|fire engine|garbage|"
+                        r"refuse|pickup|pick-up|monster truck|food truck|ice cream|tow truck|off-road|offroad|"
+                        r"construction|excavator|bulldozer|concrete mixer|cement|garage|workshop|repair|municipal|"
+                        r"snow ?plow|winter service)\b", re.I)
+CLIP_TOP = 4          # a truck tag must be among a clip's first CLIP_TOP tags (Pixabay lists the main subject first)
+
+
+def clip_rank(tags: str):
+    """Position of the first truck tag (lower = more about trucks), or None when the clip is off-topic: no truck
+    tag in the first CLIP_TOP tags, or a blocked subject (ports, ships, rail, farm tractors, rain on glass...)
+    in its first 12 tags. Pixabay tags port footage 'truck' too, just far down the list."""
+    tl = [t.strip() for t in tags.split(",") if t.strip()]
+    if any(CLIP_BLOCK.search(t) for t in tl[:12]):
+        return None
+    idx = next((i for i, t in enumerate(tl) if CLIP_TAGS.search(t)), None)
+    return idx if idx is not None and idx < CLIP_TOP else None
+
+
 def truck_query(q: str) -> str:
     """Searches for clips always include a truck word (Gemini's 'warehouse workers' -> 'warehouse workers truck')."""
     return q if CLIP_TAGS.search(q) else f"{q} truck"
@@ -83,15 +106,14 @@ def pick_clips(queries: List[str], backups: List[dict], avoid: set, n: int = 5) 
             log(f"   pixabay video search failed for {q!r}: {str(e)[:120]}")
             continue
         taken = 0
-        for h in hits:
+        ranked = sorted((r, i, h) for i, h in enumerate(hits) if (r := clip_rank(h.get("tags", ""))) is not None)
+        for _, _, h in ranked:
             key = f"pixabay:{h['id']}"
             dur = float(h.get("duration") or 0)
             best = max((v for v in h.get("videos", {}).values() if v.get("url")),
                        key=lambda v: v.get("width", 0) * v.get("height", 0), default=None)
             if key in seen or dur < SEG + 1.5 or not best or min(best["width"], best["height"]) < 1080:
                 continue
-            if not CLIP_TAGS.search(h.get("tags", "")):
-                continue                      # off-topic footage (rain on glass, ports, forests...): skip
             seen.add(key)
             start = round(min(2.0, (dur - SEG - 0.5) / 2), 1)
             picked.append({"pixabay": h["id"], "start": max(start, 0.0), "fx": 0.5,

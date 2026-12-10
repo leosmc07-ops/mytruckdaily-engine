@@ -56,3 +56,25 @@ def test_photos_need_transport_tags(monkeypatch):
     monkeypatch.setitem(sys.modules, "media", fake)
     photos = media_pick.pick_photos(["x"], 2, set())
     assert [p["pixabay"] for p in photos] == [2, 4]
+
+
+REAL_TAGS = {   # actual Pixabay tags (Dec 2026)
+    107330: "Oregon, semi-truck, truck, white trailer, highway, interstate, aerial, drone, transportation, freight, road",
+    90727: "articulated truck, lorry, semi-trailer, supermarket delivery, freight transport, logistics, highway, road",
+    37377: "highway, truck, semi-truck, freight, transportation, traffic, vehicle, driving, road, asphalt, lane, "
+           "road-marking, guardrail, median",
+    29021: "shipping container, container yard, port, cargo, freight, logistics, container handler, crane, gantry crane, "
+           "transport, shipping, dock, import, export, industry, maritime, vehicle, truck",
+    141045: "shipping container, container terminal, port, cargo, freight, logistics, straddle carrier, gantry crane, "
+            "cargo ship, container yard, harbor, transportation, supply chain, truck",
+    8359: "driving, rain, highway, truck, dashcam, windshield-wiper, wet-road, traffic, freight-truck",
+    282082: "tractor, farmer, urban, highway, transport, driving, road, transportation, truck, fuel truck, semi-truck",
+    3572: "road, railway track, traffic, car, truck, vehicle, transport, railroad, highway",
+    103452: "traffic, highway, aerial-view, top-down, vehicle, car, truck, semi-truck, van, road, freeway",
+}
+
+
+def test_clip_rank_on_real_pixabay_tags():
+    ok = {i for i, t in REAL_TAGS.items() if media_pick.clip_rank(t) is not None}
+    assert ok == {107330, 90727, 37377}
+    assert media_pick.clip_rank(REAL_TAGS[90727]) == 0 < media_pick.clip_rank(REAL_TAGS[37377])

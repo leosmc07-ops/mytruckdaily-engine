@@ -105,12 +105,29 @@ def fade_segment(a, words):
     return a, lead
 
 
+def tts_retry(text, rate, out, tries=4):
+    """edge-tts now and then answers with no audio (NoAudioReceived) or drops the connection: retry with backoff."""
+    import time
+    for i in range(tries):
+        try:
+            words = asyncio.run(_tts(text, rate, out))
+            if words and out.stat().st_size > 0:
+                return words
+            err = "empty audio"
+        except Exception as e:  # noqa: BLE001
+            err = f"{type(e).__name__}: {e}"
+        if i == tries - 1:
+            raise SystemExit(f"voiceover TTS failed {tries} times: {err}")
+        print(f"  TTS attempt {i + 1} failed ({err}); retrying", flush=True)
+        time.sleep(4 * (i + 1))
+
+
 def build_voice(segments, rate):
     """TTS every segment, fade each one, join with silence gaps. Returns (wav path, words, duration)."""
     parts, words, t = [], [], 0.0
     for k, text in enumerate(segments):
         mp3 = TMP / f"voice_{k}.mp3"
-        sw = asyncio.run(_tts(text, rate, mp3))
+        sw = tts_retry(text, rate, mp3)
         a = _decode(mp3)
         check_segment(a, sw, k)
         a, lead = fade_segment(a, sw)

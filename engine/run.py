@@ -334,7 +334,8 @@ def run_slot(ctx: Ctx, override: str = "") -> dict:
             log(redact(traceback.format_exc())[-1500:])
         reason = redact(reason)
         ctx.failures.append(f"attempt {i} ({att.label()}) failed at {stage}: {reason}")
-        log(f"   FAILED at {stage}: {reason[:600]}")
+        short = reason if len(reason) <= 900 else reason[:250] + " [...] " + reason[-600:]   # keep the exception line
+        log(f"   FAILED at {stage}: {short}")
         ctx.st.log({**base, "stage": stage, "ok": False, "reason": reason, "hint": hint_})
         if fatal:
             log("   fatal Instagram error: stopping this slot (another attempt can't fix it)")
