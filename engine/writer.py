@@ -37,28 +37,30 @@ amounts, no "double"/"half"/"twice". These tips have no source to check figures 
 - Return one JSON object only, matching the requested fields exactly."""
 
 NEWS_SPEC = """Write an Instagram news carousel about the article below.
+Keep every field SHORT: these are slides read on a phone. Word counts are targets; character limits are hard
+limits (a longer field is rejected).
 JSON fields:
 {
- "kicker": "topic label, 1-2 words, CAPITALS, max 16 chars (e.g. RATES, SAFETY, REGULATION, CAPACITY, FUEL, FRAUD)",
- "cover_headline": "max 60 chars, the news in plain words",
- "cover_sub": "max 110 chars, one sentence of context",
+ "kicker": "topic label, 1-2 words, CAPITALS, max 20 characters (e.g. RATES, SAFETY, REGULATION, CAPACITY, FUEL, FRAUD)",
+ "cover_headline": "about 8 words (max 64 characters), the news in plain words",
+ "cover_sub": "about 15 words (max 130 characters), one sentence of context",
  "highlight": "one single word copied from cover_headline to show in amber",
  "slides": [
-   {"kicker": "max 16 chars, CAPITALS (e.g. THE NUMBERS, THE CATCH, WHY IT MATTERS)",
-    "stat": "max 8 chars: one figure copied exactly from the article, e.g. 23%, $3.59, 1,200",
-    "stat_label": "max 55 chars: what that figure measures",
-    "body": "max 120 chars: one or two sentences explaining it"},
+   {"kicker": "2-3 words, CAPITALS, max 20 characters (e.g. THE NUMBERS, THE CATCH, WHY IT MATTERS)",
+    "stat": "max 10 characters: one figure copied exactly from the article, e.g. 23%, $3.59, 1,200",
+    "stat_label": "about 8 words (max 80 characters): what that figure measures",
+    "body": "about 20 words (max 170 characters): one or two short sentences explaining it"},
    {"kicker": "...", "stat": "a different figure from the article", "stat_label": "...", "body": "..."}
  ],
  "take": {"points": [
-   {"title": "max 26 chars", "body": "max 110 chars"},
+   {"title": "about 4 words (max 34 characters)", "body": "about 18 words (max 140 characters)"},
    {"title": "...", "body": "..."},
    {"title": "...", "body": "..."}]},
- "cta_title": "max 34 chars, a short sign-off line that fits the story",
- "caption_title": "max 80 chars",
- "caption_body": "max 650 chars, 2-3 short paragraphs separated by a blank line; the last paragraph starts with \
-'What this means for drivers:'",
- "hashtags": "6 to 8 lowercase hashtags separated by spaces, no digits",
+ "cta_title": "about 5 words (max 48 characters), a short sign-off line that fits the story",
+ "caption_title": "about 10 words (max 100 characters)",
+ "caption_body": "about 90 words (max 800 characters), 2-3 short paragraphs separated by a blank line; the last \
+paragraph starts with 'What this means for drivers:'",
+ "hashtags": "6 to 8 lowercase hashtags in one string separated by spaces, e.g. \"#trucking #freight\", no digits",
  "photo_queries": ["3 short stock-photo searches that fit the story, e.g. 'semi truck highway', 'truck stop night'"]
 }
 "take" = WHAT THIS MEANS FOR DRIVERS: three concrete, practical consequences for drivers / owner-operators."""
@@ -66,32 +68,32 @@ JSON fields:
 REEL_SPEC = """Write a 30-second Instagram Reel voiceover script about the article below.
 JSON fields:
 {
- "kicker": "topic label, 1-2 words, CAPITALS, max 16 chars",
- "headline": "max 58 chars, shown on screen under the kicker",
+ "kicker": "topic label, 1-2 words, CAPITALS, max 20 characters",
+ "headline": "about 8 words (max 70 characters), shown on screen under the kicker",
  "voiceover": ["3 or 4 spoken segments, 48 to 60 words in total. Hook first, then the key facts, then one \
 sentence on what it means for drivers. Don't end with a call to follow (it is added automatically)."],
- "caption_title": "max 80 chars",
- "caption_body": "max 550 chars, 2 short paragraphs separated by a blank line; the last starts with \
-'What this means for drivers:'",
- "hashtags": "6 to 8 lowercase hashtags separated by spaces, no digits",
- "clip_queries": ["4 short stock-video searches: trucks, highways, freight, warehouses, fitting the story"]
+ "caption_title": "about 10 words (max 100 characters)",
+ "caption_body": "about 90 words (max 800 characters), 2 short paragraphs separated by a blank line; the last \
+starts with 'What this means for drivers:'",
+ "hashtags": "6 to 8 lowercase hashtags in one string separated by spaces, e.g. \"#trucking #freight\", no digits",
+ "clip_queries": ["4 short stock-video searches that each include the word truck, e.g. 'semi truck highway', 'truck loading dock'"]
 }"""
 
 TIP_SPEC = """Write a {category} tip carousel on this topic: {topic}
 JSON fields:
 {{
  "kicker": "{kicker}",
- "cover_headline": "max 56 chars, the tip as a promise or a warning",
- "cover_sub": "max 110 chars, one sentence on why it matters",
+ "cover_headline": "about 8 words (max 64 characters), the tip as a promise or a warning",
+ "cover_sub": "about 15 words (max 130 characters), one sentence on why it matters",
  "highlight": "one single word copied from cover_headline to show in amber",
  "points": [
-   {{"title": "max 34 chars, an action", "body": "max 150 chars, how to do it and why"}},
+   {{"title": "about 6 words (max 60 characters), an action", "body": "about 25 words (max 200 characters), how to do it and why"}},
    {{"title": "...", "body": "..."}},
    {{"title": "...", "body": "..."}}],
- "cta_title": "max 34 chars, a short sign-off line",
- "caption_title": "max 80 chars",
- "caption_body": "max 600 chars, 2-3 short paragraphs separated by a blank line",
- "hashtags": "6 to 8 lowercase hashtags separated by spaces, no digits",
+ "cta_title": "about 5 words (max 48 characters), a short sign-off line",
+ "caption_title": "about 10 words (max 100 characters)",
+ "caption_body": "about 90 words (max 800 characters), 2-3 short paragraphs separated by a blank line",
+ "hashtags": "6 to 8 lowercase hashtags in one string separated by spaces, e.g. \"#trucking #freight\", no digits",
  "photo_queries": ["3 short stock-photo searches that fit, e.g. 'truck dispatcher office', 'semi truck loading dock'"]
 }}"""
 
@@ -112,12 +114,21 @@ def _s(obj, key, maxlen, errors, minlen=2, where=""):
     return v
 
 
+DEFAULT_TAGS = ["#trucking", "#freight", "#truckers", "#owneroperator", "#logistics", "#truckdriver"]
+
+
 def _hashtags(v, errors) -> str:
-    tags = re.findall(r"#[a-z][a-z_]*", (v or "").lower()) if isinstance(v, str) else \
-        [t if t.startswith("#") else "#" + t for t in (v or []) if isinstance(t, str)]
-    tags = [t for t in dict.fromkeys(tags) if not re.search(r"\d", t)]
-    if len(tags) < 4:
-        errors.append("hashtags: need 6 to 8 hashtags without digits")
+    """Hashtags in any shape (string, list, with or without #, commas) -> '#a #b ...'. Never rejects a draft:
+    words with digits are dropped and the defaults fill up to 6."""
+    raw = " ".join(x for x in v if isinstance(x, str)) if isinstance(v, list) else (v if isinstance(v, str) else "")
+    words = re.split(r"[\s,;]+", raw.lower())
+    tags = ["#" + re.sub(r"[^a-z_]", "", w.lstrip("#")) for w in words if w.strip("#") and not re.search(r"\d", w)]
+    tags = [t for t in dict.fromkeys(tags) if len(t) > 2]
+    for d in DEFAULT_TAGS:
+        if len(tags) >= 6:
+            break
+        if d not in tags:
+            tags.append(d)
     return " ".join(tags[:8])
 
 
@@ -141,19 +152,19 @@ def _caption_body(v, maxlen, errors, needs_take=True) -> str:
 
 def validate_news(d: dict) -> Tuple[dict, List[str]]:
     e: List[str] = []
-    out = {"kicker": _s(d, "kicker", 16, e).upper(), "cover_headline": _s(d, "cover_headline", 60, e),
-           "cover_sub": _s(d, "cover_sub", 110, e)}
+    out = {"kicker": _s(d, "kicker", 20, e).upper(), "cover_headline": _s(d, "cover_headline", 64, e),
+           "cover_sub": _s(d, "cover_sub", 130, e)}
     slides = d.get("slides") if isinstance(d.get("slides"), list) else []
     if len(slides) < 2:
         e.append("slides: need exactly 2 stat slides")
     out["slides"] = []
     for i, sl in enumerate(slides[:2]):
         w = f"slides[{i}]."
-        stat = _s(sl, "stat", 8, e, minlen=1, where=w)
+        stat = _s(sl, "stat", 10, e, minlen=1, where=w)
         if stat and not re.search(r"\d", stat):
             e.append(f"{w}stat must be a figure from the article")
-        out["slides"].append({"kicker": _s(sl, "kicker", 16, e, where=w).upper(), "stat": stat,
-                              "stat_label": _s(sl, "stat_label", 55, e, where=w), "body": _s(sl, "body", 120, e, where=w)})
+        out["slides"].append({"kicker": _s(sl, "kicker", 20, e, where=w).upper(), "stat": stat,
+                              "stat_label": _s(sl, "stat_label", 80, e, where=w), "body": _s(sl, "body", 170, e, where=w)})
     if len(out["slides"]) == 2 and out["slides"][0]["stat"] == out["slides"][1]["stat"]:
         e.append("slides: the two stats must be different figures")
     pts = (d.get("take") or {}).get("points") if isinstance(d.get("take"), dict) else None
@@ -161,11 +172,11 @@ def validate_news(d: dict) -> Tuple[dict, List[str]]:
         e.append("take.points: need exactly 3 points")
         pts = []
     out["take"] = {"label": "WHAT THIS MEANS", "title": "For drivers",
-                   "points": [{"title": _s(p, "title", 26, e, where=f"take.points[{i}]."),
-                               "body": _s(p, "body", 110, e, where=f"take.points[{i}].")} for i, p in enumerate(pts[:3])]}
-    out["cta_title"] = _s(d, "cta_title", 34, e)
-    out["caption_title"] = _s(d, "caption_title", 80, e)
-    out["caption_body"] = _caption_body(d.get("caption_body"), 650, e)
+                   "points": [{"title": _s(p, "title", 34, e, where=f"take.points[{i}]."),
+                               "body": _s(p, "body", 140, e, where=f"take.points[{i}].")} for i, p in enumerate(pts[:3])]}
+    out["cta_title"] = _s(d, "cta_title", 48, e)
+    out["caption_title"] = _s(d, "caption_title", 100, e)
+    out["caption_body"] = _caption_body(d.get("caption_body"), 800, e)
     out["hashtags"] = _hashtags(d.get("hashtags"), e)
     out["highlight"] = _highlight({**d, "cover_headline": out["cover_headline"]}, "cover_headline", e)
     out["photo_queries"] = _queries(d.get("photo_queries"), [])
@@ -184,25 +195,25 @@ def validate_reel(d: dict) -> Tuple[dict, List[str]]:
         e.append(f"voiceover is {n} words (need 48 to 60)")
     if any("follow" in v.lower() for v in vo):
         e.append("voiceover must not ask people to follow (added automatically)")
-    out = {"kicker": _s(d, "kicker", 16, e).upper(), "headline": _s(d, "headline", 58, e), "voiceover": vo[:4],
-           "caption_title": _s(d, "caption_title", 80, e),
-           "caption_body": _caption_body(d.get("caption_body"), 550, e),
+    out = {"kicker": _s(d, "kicker", 20, e).upper(), "headline": _s(d, "headline", 70, e), "voiceover": vo[:4],
+           "caption_title": _s(d, "caption_title", 100, e),
+           "caption_body": _caption_body(d.get("caption_body"), 800, e),
            "hashtags": _hashtags(d.get("hashtags"), e), "clip_queries": _queries(d.get("clip_queries"), [])}
     return out, e
 
 
 def validate_tip(d: dict) -> Tuple[dict, List[str]]:
     e: List[str] = []
-    out = {"kicker": "", "cover_headline": _s(d, "cover_headline", 56, e),          # kicker is set by write_tip
-           "cover_sub": _s(d, "cover_sub", 110, e)}
+    out = {"kicker": "", "cover_headline": _s(d, "cover_headline", 64, e),          # kicker is set by write_tip
+           "cover_sub": _s(d, "cover_sub", 130, e)}
     pts = d.get("points") if isinstance(d.get("points"), list) else []
     if len(pts) < 3:
         e.append("points: need exactly 3 points")
-    out["points"] = [{"title": _s(p, "title", 34, e, where=f"points[{i}]."),
-                      "body": _s(p, "body", 150, e, where=f"points[{i}].")} for i, p in enumerate(pts[:3])]
-    out["cta_title"] = _s(d, "cta_title", 34, e)
-    out["caption_title"] = _s(d, "caption_title", 80, e)
-    out["caption_body"] = _caption_body(d.get("caption_body"), 600, e, needs_take=False)
+    out["points"] = [{"title": _s(p, "title", 60, e, where=f"points[{i}]."),
+                      "body": _s(p, "body", 200, e, where=f"points[{i}].")} for i, p in enumerate(pts[:3])]
+    out["cta_title"] = _s(d, "cta_title", 48, e)
+    out["caption_title"] = _s(d, "caption_title", 100, e)
+    out["caption_body"] = _caption_body(d.get("caption_body"), 800, e, needs_take=False)
     out["hashtags"] = _hashtags(d.get("hashtags"), e)
     out["highlight"] = _highlight({**d, "cover_headline": out["cover_headline"]}, "cover_headline", e)
     out["photo_queries"] = _queries(d.get("photo_queries"), [])

@@ -4,13 +4,26 @@ Photos: Pixabay (primary; not AI-generated), Openverse CC0/PD as backup. Clips: 
 for a reel segment); each clip carries a Commons backup from content.json. Anything used in the last RECENT posts'
 worth of media is skipped so posts don't repeat the same pictures.
 """
+import re
 from typing import List
 
 from engine.config import log
 
 DEFAULT_PHOTO_QUERIES = ["semi truck highway", "truck driver", "freight truck", "truck stop", "tractor trailer road"]
-DEFAULT_CLIP_QUERIES = ["semi truck highway", "truck aerial highway", "freight trucks road", "truck driving",
-                        "highway traffic trucks"]
+DEFAULT_CLIP_QUERIES = ["semi truck highway", "semi truck driving", "truck convoy highway", "lorry motorway",
+                        "tractor trailer road", "truck aerial highway"]
+# a reel clip must be tagged as a truck on Pixabay; photos may also be broader transport scenes
+CLIP_TAGS = re.compile(r"\b(trucks?|lorry|lorries|semi|semitrailer|trailer|tractor[- ]trailer|eighteen[- ]wheeler|"
+                       r"big rig|freight truck|truck driver|trucking)\b", re.I)
+PHOTO_TAGS = re.compile(r"\b(trucks?|lorry|lorries|semi|trailer|freight|cargo|logistics|warehouse|highway|motorway|"
+                        r"road|interstate|diesel|fuel|driver|transport|shipping|delivery|dock|container)\b", re.I)
+
+
+def truck_query(q: str) -> str:
+    """Searches for clips always include a truck word (Gemini's 'warehouse workers' -> 'warehouse workers truck')."""
+    return q if CLIP_TAGS.search(q) else f"{q} truck"
+
+
 RECENT = 400
 SEG = (30.0 + 4 * 0.5) / 5          # make_reel segment length (DUR, NSEG, XF)
 
@@ -33,7 +46,7 @@ def pick_photos(queries: List[str], n: int, avoid: set) -> List[dict]:
                 hits = []
             for h in hits:
                 key = f"pixabay:{h['id']}"
-                if key in seen:
+                if key in seen or not PHOTO_TAGS.search(h.get("tags", "")):
                     continue
                 seen.add(key)
                 picked.append({"pixabay": h["id"], "fx": 0.5, "fy": 0.45})
@@ -63,7 +76,7 @@ def pick_clips(queries: List[str], backups: List[dict], avoid: set, n: int = 5) 
     """n clip specs for make_reel: {"pixabay": id, "start": s, "fx": 0.5, "backup": {...Commons...}}."""
     m = _media()
     picked, seen = [], set(avoid)
-    for q in list(dict.fromkeys((queries or []) + DEFAULT_CLIP_QUERIES)):
+    for q in list(dict.fromkeys([truck_query(x) for x in (queries or [])] + DEFAULT_CLIP_QUERIES)):
         try:
             hits = m.pixabay_search_videos(q, per_page=40, min_width=1920)
         except Exception as e:  # noqa: BLE001
@@ -77,6 +90,8 @@ def pick_clips(queries: List[str], backups: List[dict], avoid: set, n: int = 5) 
                        key=lambda v: v.get("width", 0) * v.get("height", 0), default=None)
             if key in seen or dur < SEG + 1.5 or not best or min(best["width"], best["height"]) < 1080:
                 continue
+            if not CLIP_TAGS.search(h.get("tags", "")):
+                continue                      # off-topic footage (rain on glass, ports, forests...): skip
             seen.add(key)
             start = round(min(2.0, (dur - SEG - 0.5) / 2), 1)
             picked.append({"pixabay": h["id"], "start": max(start, 0.0), "fx": 0.5,
