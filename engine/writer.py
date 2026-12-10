@@ -21,9 +21,13 @@ Rules:
 - Write everything in your own words. Never copy a sentence or a long phrase from the article.
 - Plain, direct American English. Short sentences. No hype, no emojis, no exclamation marks, no clickbait.
 - Use only facts that are in the article. Never invent quotes, names, dates or numbers.
-- FIGURES: every number you write must appear in the article exactly as written there (same digits and decimals). \
-Do not round, convert, add, subtract or compute anything. No years, dates, counts, ordinals or interstate numbers \
-unless the article has that exact number. Write figures as digits. If unsure, leave the number out.
+- FIGURES: only use a number that appears word-for-word in the article, written the same way the article writes \
+it (same digits, decimals and units). Do not round, convert, add, subtract or compute anything. No years, dates, \
+counts, ordinals or interstate numbers unless the article has that exact number.
+- NEVER ESTIMATE: no vague or approximate quantities that are not word-for-word in the article: no "thousands", \
+"hundreds", "millions", "billions", "dozens", "tens of thousands", "a handful", and no "nearly", "roughly", \
+"about", "more than", "over" or "up to" in front of a number. If the article gives no exact figure, describe it \
+without a number (e.g. "many carriers", "a large share"). If unsure, leave the number out.
 - Return one JSON object only, matching the requested fields exactly."""
 
 TIP_SYSTEM = """You write practical dispatch and business tips for My Truck Daily (@mytruckdaily), an Instagram \
@@ -63,7 +67,8 @@ paragraph starts with 'What this means for drivers:'",
  "hashtags": "6 to 8 lowercase hashtags in one string separated by spaces, e.g. \"#trucking #freight\", no digits",
  "photo_queries": ["3 short stock-photo searches that fit the story, e.g. 'semi truck highway', 'truck stop night'"]
 }
-"take" = WHAT THIS MEANS FOR DRIVERS: three concrete, practical consequences for drivers / owner-operators."""
+"take" = WHAT THIS MEANS FOR DRIVERS: three concrete, practical consequences for drivers / owner-operators.
+NUMBERS: every slide, take point and the caption may only use numbers that appear word-for-word in the article. No estimates or vague quantities (thousands, hundreds, millions, dozens, nearly, about...)."""
 
 REEL_SPEC = """Write a 30-second Instagram Reel voiceover script about the article below.
 JSON fields:
@@ -77,7 +82,8 @@ sentence on what it means for drivers. Don't end with a call to follow (it is ad
 starts with 'What this means for drivers:'",
  "hashtags": "6 to 8 lowercase hashtags in one string separated by spaces, e.g. \"#trucking #freight\", no digits",
  "clip_queries": ["4 short stock-video searches that each include the word truck, e.g. 'semi truck highway', 'truck loading dock'"]
-}"""
+}
+NUMBERS: the voiceover, headline and caption may only use numbers that appear word-for-word in the article. No estimates or vague quantities (thousands, hundreds, millions, dozens, nearly, about...)."""
 
 TIP_SPEC = """Write a {category} tip carousel on this topic: {topic}
 JSON fields:
@@ -238,7 +244,8 @@ def _draft(llm: Gemini, system: str, prompt: str, validate: Callable, source: Op
             bad = factcheck.unsupported(texts, source)
             if bad:
                 problems.append("these figures are not in the article: " + ", ".join(bad[:12]) +
-                                ("" if source else " (tips must contain no numbers at all)"))
+                                ("; remove them or describe it without a number (no estimates like thousands or hundreds)"
+                                 if source else " (tips must contain no numbers at all)"))
             copied = factcheck.copied_phrases(texts, source)
             if copied:
                 problems.append("these phrases are copied from the article, rewrite them in your own words: " +

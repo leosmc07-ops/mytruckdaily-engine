@@ -49,3 +49,10 @@ def test_text_fields_skip_media_and_meta():
     content = {"cover_headline": "A 23% jump", "source_url": "https://x.com/2024/9", "cover_photo": {"pixabay": 123},
                "slides": [{"stat": "23%", "photo": {"pixabay": 999}}]}
     assert sorted(fc.text_fields(content)) == ["23%", "A 23% jump"]
+
+
+def test_prompts_forbid_estimates_and_require_word_for_word_figures():
+    from engine import writer
+    assert "word-for-word" in writer.SYSTEM and "NEVER ESTIMATE" in writer.SYSTEM
+    for spec in (writer.REEL_SPEC, writer.NEWS_SPEC):
+        assert "word-for-word" in spec and "thousands" in spec
