@@ -1,4 +1,5 @@
-"""News carousel: 5 slides 1080x1350 + 2 styles of slide 1."""
+"""News carousel: 1080x1350 slides (cover in 2 styles, stat slides, optional "what this means for drivers" slide,
+CTA). Content comes from CONTENT["news"]; slide count follows the content (5 for content.json)."""
 import sys
 from PIL import Image, ImageDraw
 from common import *
@@ -6,8 +7,9 @@ from common import *
 S = 2                      # supersample factor
 W, H = 1080 * S, 1350 * S
 M = 80 * S                 # side margin
-N = CONTENT["news"]
-TOTAL = 5
+N = CONTENT.get("news", {})
+TOTAL = 2 + len(N.get("slides", [])) + (1 if N.get("take") else 0)   # cover + stats + take + CTA
+HL = {w.lower() for w in N.get("highlight", [])}                       # headline words drawn in amber
 
 
 def s(v):
@@ -134,7 +136,7 @@ def cover_a(photo):
     y = s(200)
     chip(c, M, y, N["kicker"])
     f, lines = fit_text(c.d, N["cover_headline"], "Inter", "Black", W - 2 * M, 3, s(112), s(70))
-    yb = c.lines(lines, f, M, y + s(78), WHITE, 1.02, highlight={"december"})
+    yb = c.lines(lines, f, M, y + s(78), WHITE, 1.02, highlight=HL)
     sub_f, sub_lines = fit_text(c.d, N["cover_sub"], "Inter", "Medium", W - 2 * M - s(40), 3, s(34), s(26))
     c.lines(sub_lines, sub_f, M, yb + s(18), STEEL_L, 1.35)
     # footer with swipe cue
@@ -175,7 +177,7 @@ def cover_b(photo):
         if hb < H - s(150) or start < s(52):
             break
         start -= s(4)
-    yb = c.lines(lines, f, M, y + s(60), WHITE, 1.1, highlight={"december"})
+    yb = c.lines(lines, f, M, y + s(60), WHITE, 1.1, highlight=HL)
     c.lines(sub_lines, sub_f, M, yb + s(16), STEEL_L, 1.35)
     footer(c, 0, ph=photo)
     return c
@@ -204,15 +206,41 @@ def stat_slide(idx, sl, photo):
     return c
 
 
-# ---------------- slide 5: CTA ----------------
-def cta_slide(photo):
+# ---------------- "what this means for drivers" slide ----------------
+def take_slide(idx, take, photo, total=None, src_text=None):
+    """Three numbered points under a WHAT THIS MEANS label (same layout as the diesel takeaway slide)."""
+    total = total or TOTAL
+    c = Canvas(photo_bg(photo))
+    c.paste(vgradient(W, H, [(0, (8, 8, 9, 225)), (1, (8, 8, 9, 250))]))
+    top_bar(c, page=idx + 1, total=total)
+    y = s(220)
+    label(c, M, y, take.get("label", "WHAT THIS MEANS"), AMBER, 22, 5)
+    tf, tl = fit_text(c.d, take.get("title", "For drivers"), "Inter", "Black", W - 2 * M, 2, s(84), s(56))
+    yy = c.lines(tl, tf, M, y + s(46), WHITE, 1.04) + s(70)
+    bf = font("Inter", "Medium", s(32))
+    for i, pt in enumerate(take["points"][:3]):
+        c.text((M, yy), f"0{i + 1}", font("Inter", "Black", s(40)), AMBER)
+        hf, hl = fit_text(c.d, pt["title"], "Inter", "Bold", W - 2 * M - s(90), 1, s(36), s(28))
+        c.text((M + s(90), yy + s(4)), hl[0], hf, WHITE)
+        lines = balance(c.d, pt["body"], bf, W - 2 * M - s(90))
+        yy = c.lines(lines, bf, M + s(90), yy + s(60), STEEL_L, 1.36) + s(44)
+    if yy > H - s(150):
+        raise SystemExit(f"take slide: points run into the footer ({yy // S}px)")
+    footer(c, idx, total=total, src_text=src_text, ph=photo)
+    return c
+
+
+# ---------------- last slide: CTA ----------------
+def cta_slide(photo, title=None, body=None, src_text=None, total=None, highlight=None):
+    total = total or TOTAL
     c = Canvas(photo_bg(photo))
     c.paste(vgradient(W, H, [(0, (8, 8, 9, 215)), (0.5, (8, 8, 9, 200)), (1, (8, 8, 9, 250))]))
-    top_bar(c, page=5)
+    top_bar(c, page=total, total=total)
     y = s(400)
-    tf, tl = fit_text(c.d, N["cta_title"], "Inter", "Black", W - 2 * M, 3, s(104), s(60))
-    y = c.lines(tl, tf, M, y, WHITE, 1.04, highlight={"safe"})
-    bf, bl = fit_text(c.d, N["cta_body"], "Inter", "Medium", W - 2 * M - s(60), 3, s(38), s(28))
+    hl = {w.lower() for w in (highlight if highlight is not None else N.get("cta_highlight", []))}
+    tf, tl = fit_text(c.d, title or N["cta_title"], "Inter", "Black", W - 2 * M, 3, s(104), s(60))
+    y = c.lines(tl, tf, M, y, WHITE, 1.04, highlight=hl)
+    bf, bl = fit_text(c.d, body or N["cta_body"], "Inter", "Medium", W - 2 * M - s(60), 3, s(38), s(28))
     y = c.lines(bl, bf, M, y + s(30), STEEL_L, 1.38)
     # follow pill
     fb = font("Montserrat", "ExtraBold", s(30))
@@ -234,15 +262,20 @@ def cta_slide(photo):
     # source line (media credits live only in the caption)
     y = H - s(92)
     c.d.line((M, y - s(30), W - M, y - s(30)), fill=(255, 255, 255, 40), width=s(2))
-    c.text((M, y - s(4)), f"Source: {N['source']}", font("Inter", "Medium", s(22)), STEEL)
-    dots(c, 4, y + s(9))
+    c.text((M, y - s(4)), src_text or f"Source: {N['source']}", font("Inter", "Medium", s(22)), STEEL)
+    dots(c, total - 1, y + s(9), total=total)
     return c
 
 
-def write_caption(path, title, body, keys, source):
+DEFAULT_TAGS = "#trucking #freight #truckers #logistics #supplychain #cdl #owneroperator"
+
+
+def write_caption(path, title, body, keys, source, hashtags=None):
+    """Caption: title, body, hashtags, then the source and the media credits at the very end."""
     import media
-    lines = [title, "", body, "", f"Source: {source}", "",
-             "#trucking #freight #truckers #logistics #supplychain #cdl #owneroperator", ""]
+    lines = [title, "", body, "", hashtags or DEFAULT_TAGS, ""]
+    if source:
+        lines += [f"Source: {source}", ""]
     lines += media.caption_credits(keys)          # media credits: bottom of the caption only
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if path.parent == PREVIEW:
@@ -251,8 +284,10 @@ def write_caption(path, title, body, keys, source):
 
 
 def main(test=False):
-    specs = [("cover", N["cover_photo"]), ("s0", N["slides"][0]["photo"]), ("s1", N["slides"][1]["photo"]),
-             ("s2", N["slides"][2]["photo"]), ("cta", N["cta_photo"])]
+    specs = [("cover", N["cover_photo"])] + [(f"s{i}", sl["photo"]) for i, sl in enumerate(N["slides"])]
+    if N.get("take"):
+        specs.append(("take", N["take"].get("photo") or N["cta_photo"]))
+    specs.append(("cta", N["cta_photo"]))
     ph = {k: load_photo(sp, f"news:{k}") for k, sp in specs}
     for k, p in ph.items():
         print(f"  {k}: {p['credit']}")
@@ -262,11 +297,12 @@ def main(test=False):
     cover_b(ph["cover"]).save(out / "news_01_cover_styleB.png")
     for i, sl in enumerate(N["slides"]):
         stat_slide(i + 1, sl, ph[f"s{i}"]).save(out / f"news_{i + 2:02d}.png")
-    cta_slide(ph["cta"]).save(out / "news_05_cta.png")
-    write_caption(out / "news_caption.txt", N["cover_headline"],
-                  "Serious truck crashes keep falling from their 2022 peak, but fewer carriers explain much of the drop. "
-                  "Fatal crashes fell fastest, down about 25%. The holiday stretch is still the riskiest time on the road. Swipe for the numbers.",
-                  [f"news:{k}" for k, _ in specs], f"{N['source']}, \"{N['source_title']}\" ({N['source_url']})")
+    if N.get("take"):
+        take_slide(TOTAL - 2, N["take"], ph["take"]).save(out / f"news_{TOTAL - 1:02d}_take.png")
+    cta_slide(ph["cta"]).save(out / f"news_{TOTAL:02d}_cta.png")
+    write_caption(out / "news_caption.txt", N.get("caption_title") or N["cover_headline"], N["caption_body"],
+                  list(dict.fromkeys(f"news:{k}" for k, _ in specs)),
+                  f"{N['source']}, \"{N['source_title']}\" ({N['source_url']})", N.get("hashtags"))
 
 
 if __name__ == "__main__":

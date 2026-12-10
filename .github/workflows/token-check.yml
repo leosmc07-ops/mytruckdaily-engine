@@ -1,0 +1,32 @@
+name: Instagram token check
+
+# Weekly, independent of posting (runs even while posting is off): checks the Instagram token works and belongs to
+# @mytruckdaily, refreshes it when 30 days or fewer remain (stored in Supabase mtd_state, used by every run), and
+# emails an alert if anything is wrong.
+on:
+  schedule:
+    - cron: "17 14 * * 1"     # Mondays 14:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STATE_BACKEND: supabase
+      ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - run: python -m engine.token_check

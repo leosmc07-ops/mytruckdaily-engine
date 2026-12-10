@@ -1,13 +1,17 @@
-"""Shared helpers: fonts, brand colors, drawing utilities."""
-import json, pathlib, re
+"""Shared helpers: fonts, brand colors, drawing utilities.
+
+The engine runs each renderer in its own process with MTD_CONTENT (generated content JSON) and MTD_OUT (output
+folder). Without them the renderers read content.json and write to preview/, exactly as before."""
+import json, os, pathlib, re
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parent
 FONTS = ROOT / "assets" / "fonts"
 CACHE = ROOT / "cache"
-PREVIEW = ROOT / "preview"
+PREVIEW = pathlib.Path(os.environ.get("MTD_OUT") or ROOT / "preview")
+CONTENT_PATH = pathlib.Path(os.environ.get("MTD_CONTENT") or ROOT / "content.json")
 CACHE.mkdir(exist_ok=True)
-PREVIEW.mkdir(exist_ok=True)
+PREVIEW.mkdir(parents=True, exist_ok=True)
 
 # Brand palette
 BLACK = (10, 10, 11)
@@ -21,7 +25,7 @@ WHITE = (246, 247, 248)
 GREEN = (52, 199, 120)
 RED = (255, 92, 92)
 
-CONTENT = json.loads((ROOT / "content.json").read_text(encoding="utf-8"))
+CONTENT = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
 UA = {"User-Agent": "Mozilla/5.0 (mytruckdaily-preview)"}
 
 

@@ -352,8 +352,8 @@ def write_caption(path, st):
              f"The U.S. average retail diesel price {'fell' if st['wchg'] < 0 else 'rose'} {cents(st['wchg'])} to "
              f"${st['last']:.3f}/gal (week of {d}), {cents(st['ychg'])} {'below' if st['ychg'] < 0 else 'above'} a year ago. "
              "Swipe for the 52-week trend and regional prices.", "",
-             f"Source: U.S. Energy Information Administration, weekly retail on-highway diesel prices ({XLS_URL})", "",
-             "#diesel #fuelprices #trucking #freight #owneroperator #truckers", ""]
+             "#diesel #fuelprices #trucking #freight #owneroperator #truckers", "",
+             f"Source: U.S. Energy Information Administration, weekly retail on-highway diesel prices ({XLS_URL})", ""]
     keys = ["diesel:cover", "diesel:takeaway"]
     lines += media.caption_credits(keys)          # media credits: bottom of the caption only
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

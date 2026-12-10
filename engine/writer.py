@@ -1,0 +1,270 @@
+"""Gemini writes each post in original words; every draft goes through the checks below before it's rendered.
+
+Per draft: JSON shape + length limits, number check (every figure must be in the source; tips may have none),
+originality check (no long phrase copied from the source). A rejected draft is sent back with the exact reasons,
+up to SCRIPT_TRIES times per story / topic; after that the story is given up and the next one is tried.
+"""
+import json
+import re
+from typing import Callable, List, Optional, Tuple
+
+from engine import factcheck
+from engine.config import log
+from engine.feeds import Story
+from engine.llm import Gemini, LLMError
+
+SCRIPT_TRIES = 3
+
+SYSTEM = """You write for My Truck Daily (@mytruckdaily), an Instagram account with US freight and trucking news for \
+truck drivers, owner-operators, dispatchers and small-fleet owners.
+Rules:
+- Write everything in your own words. Never copy a sentence or a long phrase from the article.
+- Plain, direct American English. Short sentences. No hype, no emojis, no exclamation marks, no clickbait.
+- Use only facts that are in the article. Never invent quotes, names, dates or numbers.
+- FIGURES: every number you write must appear in the article exactly as written there (same digits and decimals). \
+Do not round, convert, add, subtract or compute anything. No years, dates, counts, ordinals or interstate numbers \
+unless the article has that exact number. Write figures as digits. If unsure, leave the number out.
+- Return one JSON object only, matching the requested fields exactly."""
+
+TIP_SYSTEM = """You write practical dispatch and business tips for My Truck Daily (@mytruckdaily), an Instagram \
+account for US truck drivers, owner-operators, dispatchers and small-fleet owners.
+Rules:
+- Specific, useful, experienced advice in plain American English. Short sentences. No hype, no emojis, no \
+exclamation marks.
+- NO NUMBERS AT ALL: no digits, no spelled-out numbers (one, two, ten, hundred...), no percentages, no dollar \
+amounts, no "double"/"half"/"twice". These tips have no source to check figures against.
+- No legal or tax advice beyond general good practice; suggest checking with a professional where it matters.
+- Return one JSON object only, matching the requested fields exactly."""
+
+NEWS_SPEC = """Write an Instagram news carousel about the article below.
+JSON fields:
+{
+ "kicker": "topic label, 1-2 words, CAPITALS, max 16 chars (e.g. RATES, SAFETY, REGULATION, CAPACITY, FUEL, FRAUD)",
+ "cover_headline": "max 60 chars, the news in plain words",
+ "cover_sub": "max 110 chars, one sentence of context",
+ "highlight": "one single word copied from cover_headline to show in amber",
+ "slides": [
+   {"kicker": "max 16 chars, CAPITALS (e.g. THE NUMBERS, THE CATCH, WHY IT MATTERS)",
+    "stat": "max 8 chars: one figure copied exactly from the article, e.g. 23%, $3.59, 1,200",
+    "stat_label": "max 55 chars: what that figure measures",
+    "body": "max 120 chars: one or two sentences explaining it"},
+   {"kicker": "...", "stat": "a different figure from the article", "stat_label": "...", "body": "..."}
+ ],
+ "take": {"points": [
+   {"title": "max 26 chars", "body": "max 110 chars"},
+   {"title": "...", "body": "..."},
+   {"title": "...", "body": "..."}]},
+ "cta_title": "max 34 chars, a short sign-off line that fits the story",
+ "caption_title": "max 80 chars",
+ "caption_body": "max 650 chars, 2-3 short paragraphs separated by a blank line; the last paragraph starts with \
+'What this means for drivers:'",
+ "hashtags": "6 to 8 lowercase hashtags separated by spaces, no digits",
+ "photo_queries": ["3 short stock-photo searches that fit the story, e.g. 'semi truck highway', 'truck stop night'"]
+}
+"take" = WHAT THIS MEANS FOR DRIVERS: three concrete, practical consequences for drivers / owner-operators."""
+
+REEL_SPEC = """Write a 30-second Instagram Reel voiceover script about the article below.
+JSON fields:
+{
+ "kicker": "topic label, 1-2 words, CAPITALS, max 16 chars",
+ "headline": "max 58 chars, shown on screen under the kicker",
+ "voiceover": ["3 or 4 spoken segments, 48 to 60 words in total. Hook first, then the key facts, then one \
+sentence on what it means for drivers. Don't end with a call to follow (it is added automatically)."],
+ "caption_title": "max 80 chars",
+ "caption_body": "max 550 chars, 2 short paragraphs separated by a blank line; the last starts with \
+'What this means for drivers:'",
+ "hashtags": "6 to 8 lowercase hashtags separated by spaces, no digits",
+ "clip_queries": ["4 short stock-video searches: trucks, highways, freight, warehouses, fitting the story"]
+}"""
+
+TIP_SPEC = """Write a {category} tip carousel on this topic: {topic}
+JSON fields:
+{{
+ "kicker": "{kicker}",
+ "cover_headline": "max 56 chars, the tip as a promise or a warning",
+ "cover_sub": "max 110 chars, one sentence on why it matters",
+ "highlight": "one single word copied from cover_headline to show in amber",
+ "points": [
+   {{"title": "max 34 chars, an action", "body": "max 150 chars, how to do it and why"}},
+   {{"title": "...", "body": "..."}},
+   {{"title": "...", "body": "..."}}],
+ "cta_title": "max 34 chars, a short sign-off line",
+ "caption_title": "max 80 chars",
+ "caption_body": "max 600 chars, 2-3 short paragraphs separated by a blank line",
+ "hashtags": "6 to 8 lowercase hashtags separated by spaces, no digits",
+ "photo_queries": ["3 short stock-photo searches that fit, e.g. 'truck dispatcher office', 'semi truck loading dock'"]
+}}"""
+
+
+class WriteError(RuntimeError):
+    pass
+
+
+# ---------------------------------------------------------------------- validation helpers
+def _s(obj, key, maxlen, errors, minlen=2, where=""):
+    v = obj.get(key) if isinstance(obj, dict) else None
+    if not isinstance(v, str) or len(v.strip()) < minlen:
+        errors.append(f"{where}{key} is missing")
+        return ""
+    v = v.strip()
+    if len(v) > maxlen:
+        errors.append(f"{where}{key} is {len(v)} chars (max {maxlen})")
+    return v
+
+
+def _hashtags(v, errors) -> str:
+    tags = re.findall(r"#[a-z][a-z_]*", (v or "").lower()) if isinstance(v, str) else \
+        [t if t.startswith("#") else "#" + t for t in (v or []) if isinstance(t, str)]
+    tags = [t for t in dict.fromkeys(tags) if not re.search(r"\d", t)]
+    if len(tags) < 4:
+        errors.append("hashtags: need 6 to 8 hashtags without digits")
+    return " ".join(tags[:8])
+
+
+def _queries(v, default: List[str]) -> List[str]:
+    q = [x.strip() for x in (v or []) if isinstance(x, str) and 2 < len(x.strip()) < 60] if isinstance(v, list) else []
+    return q[:4] or default
+
+
+def _highlight(d, headline_key, errors) -> List[str]:
+    w = (d.get("highlight") or "").strip().strip(".,!?:;").lower()
+    words = re.findall(r"[a-z0-9$%'.-]+", d.get(headline_key, "").lower())
+    return [w] if w and w in [x.strip(".") for x in words] else []
+
+
+def _caption_body(v, maxlen, errors, needs_take=True) -> str:
+    body = _s({"caption_body": v}, "caption_body", maxlen, errors, minlen=40)
+    if needs_take and body and "what this means for drivers" not in body.lower():
+        errors.append("caption_body must have a paragraph starting 'What this means for drivers:'")
+    return body
+
+
+def validate_news(d: dict) -> Tuple[dict, List[str]]:
+    e: List[str] = []
+    out = {"kicker": _s(d, "kicker", 16, e).upper(), "cover_headline": _s(d, "cover_headline", 60, e),
+           "cover_sub": _s(d, "cover_sub", 110, e)}
+    slides = d.get("slides") if isinstance(d.get("slides"), list) else []
+    if len(slides) < 2:
+        e.append("slides: need exactly 2 stat slides")
+    out["slides"] = []
+    for i, sl in enumerate(slides[:2]):
+        w = f"slides[{i}]."
+        stat = _s(sl, "stat", 8, e, minlen=1, where=w)
+        if stat and not re.search(r"\d", stat):
+            e.append(f"{w}stat must be a figure from the article")
+        out["slides"].append({"kicker": _s(sl, "kicker", 16, e, where=w).upper(), "stat": stat,
+                              "stat_label": _s(sl, "stat_label", 55, e, where=w), "body": _s(sl, "body", 120, e, where=w)})
+    if len(out["slides"]) == 2 and out["slides"][0]["stat"] == out["slides"][1]["stat"]:
+        e.append("slides: the two stats must be different figures")
+    pts = (d.get("take") or {}).get("points") if isinstance(d.get("take"), dict) else None
+    if not isinstance(pts, list) or len(pts) < 3:
+        e.append("take.points: need exactly 3 points")
+        pts = []
+    out["take"] = {"label": "WHAT THIS MEANS", "title": "For drivers",
+                   "points": [{"title": _s(p, "title", 26, e, where=f"take.points[{i}]."),
+                               "body": _s(p, "body", 110, e, where=f"take.points[{i}].")} for i, p in enumerate(pts[:3])]}
+    out["cta_title"] = _s(d, "cta_title", 34, e)
+    out["caption_title"] = _s(d, "caption_title", 80, e)
+    out["caption_body"] = _caption_body(d.get("caption_body"), 650, e)
+    out["hashtags"] = _hashtags(d.get("hashtags"), e)
+    out["highlight"] = _highlight({**d, "cover_headline": out["cover_headline"]}, "cover_headline", e)
+    out["photo_queries"] = _queries(d.get("photo_queries"), [])
+    return out, e
+
+
+def validate_reel(d: dict) -> Tuple[dict, List[str]]:
+    e: List[str] = []
+    vo = d.get("voiceover")
+    vo = [vo] if isinstance(vo, str) else vo if isinstance(vo, list) else []
+    vo = [v.strip() for v in vo if isinstance(v, str) and v.strip()]
+    n = sum(len(v.split()) for v in vo)
+    if not vo:
+        e.append("voiceover is missing")
+    elif not 40 <= n <= 62:
+        e.append(f"voiceover is {n} words (need 48 to 60)")
+    if any("follow" in v.lower() for v in vo):
+        e.append("voiceover must not ask people to follow (added automatically)")
+    out = {"kicker": _s(d, "kicker", 16, e).upper(), "headline": _s(d, "headline", 58, e), "voiceover": vo[:4],
+           "caption_title": _s(d, "caption_title", 80, e),
+           "caption_body": _caption_body(d.get("caption_body"), 550, e),
+           "hashtags": _hashtags(d.get("hashtags"), e), "clip_queries": _queries(d.get("clip_queries"), [])}
+    return out, e
+
+
+def validate_tip(d: dict) -> Tuple[dict, List[str]]:
+    e: List[str] = []
+    out = {"kicker": "", "cover_headline": _s(d, "cover_headline", 56, e),          # kicker is set by write_tip
+           "cover_sub": _s(d, "cover_sub", 110, e)}
+    pts = d.get("points") if isinstance(d.get("points"), list) else []
+    if len(pts) < 3:
+        e.append("points: need exactly 3 points")
+    out["points"] = [{"title": _s(p, "title", 34, e, where=f"points[{i}]."),
+                      "body": _s(p, "body", 150, e, where=f"points[{i}].")} for i, p in enumerate(pts[:3])]
+    out["cta_title"] = _s(d, "cta_title", 34, e)
+    out["caption_title"] = _s(d, "caption_title", 80, e)
+    out["caption_body"] = _caption_body(d.get("caption_body"), 600, e, needs_take=False)
+    out["hashtags"] = _hashtags(d.get("hashtags"), e)
+    out["highlight"] = _highlight({**d, "cover_headline": out["cover_headline"]}, "cover_headline", e)
+    out["photo_queries"] = _queries(d.get("photo_queries"), [])
+    return out, e
+
+
+# ---------------------------------------------------------------------- the loop
+def _draft(llm: Gemini, system: str, prompt: str, validate: Callable, source: Optional[str], label: str):
+    """Up to SCRIPT_TRIES drafts; each rejection is fed back to the model. Returns (content, model, tries)."""
+    feedback = ""
+    problems: List[str] = []
+    for attempt in range(1, SCRIPT_TRIES + 1):
+        try:
+            raw, model = llm.generate(system, prompt + feedback)
+        except LLMError as ex:
+            raise WriteError(str(ex)) from ex
+        if not isinstance(raw, dict):
+            problems = ["the reply was not a JSON object"]
+        else:
+            content, problems = validate(raw)
+            texts = factcheck.text_fields(content)
+            bad = factcheck.unsupported(texts, source)
+            if bad:
+                problems.append("these figures are not in the article: " + ", ".join(bad[:12]) +
+                                ("" if source else " (tips must contain no numbers at all)"))
+            copied = factcheck.copied_phrases(texts, source)
+            if copied:
+                problems.append("these phrases are copied from the article, rewrite them in your own words: " +
+                                "; ".join(f'"{c}"' for c in copied[:4]))
+            if not problems:
+                log(f"   {label}: draft {attempt} passed checks ({model})")
+                return content, model, attempt
+        log(f"   {label}: draft {attempt} rejected: {'; '.join(problems)[:400]}")
+        feedback = ("\n\nYOUR PREVIOUS DRAFT WAS REJECTED for these reasons:\n- " + "\n- ".join(problems) +
+                    "\nFix exactly these problems and return the complete JSON again.")
+    raise WriteError(f"{label}: rejected {SCRIPT_TRIES} drafts; last problems: {'; '.join(problems)[:500]}")
+
+
+def _article(story: Story) -> str:
+    return (f"ARTICLE ({story.source}, published {story.published:%Y-%m-%d})\nTITLE: {story.title}\nURL: {story.url}\n\n"
+            f"{story.text}")
+
+
+def source_text(story: Story) -> str:
+    return f"{story.title}\n{story.text}"
+
+
+def write_news(llm: Gemini, story: Story):
+    return _draft(llm, SYSTEM, NEWS_SPEC + "\n\n" + _article(story), validate_news, source_text(story), "news carousel")
+
+
+def write_reel(llm: Gemini, story: Story):
+    return _draft(llm, SYSTEM, REEL_SPEC + "\n\n" + _article(story), validate_reel, source_text(story), "reel script")
+
+
+def write_tip(llm: Gemini, topic: dict):
+    kicker = "DISPATCH TIP" if topic["category"] == "dispatch" else "BUSINESS TIP"
+    prompt = TIP_SPEC.format(category=topic["category"], topic=topic["topic"], kicker=kicker)
+    content, model, tries = _draft(llm, TIP_SYSTEM, prompt, validate_tip, None, "tip carousel")
+    content["kicker"] = kicker
+    return content, model, tries
+
+
+def dumps(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, indent=1)

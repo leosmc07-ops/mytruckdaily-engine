@@ -1,0 +1,117 @@
+name: My Truck Daily post
+
+# Two Instagram posts a day (America/New_York):
+#   07:30 carousel  (Tuesday = diesel; other days alternate news + "what this means for drivers" and a dispatch/business tip)
+#   18:00 reel      (falls back to a news carousel)
+# PRIMARY trigger: Supabase pg_cron (mtd_ops.tick, every 5 min) calls workflow_dispatch with mode=scheduled and the
+# slot, 15 min (morning) / 30 min (evening) early; the run renders, uploads and prepares the Instagram container,
+# then publishes on the slot time.
+# BACKUP: the GitHub cron below. GitHub cron is UTC-only and often late, so each slot is listed at both its EDT and
+# its EST hour; the gate checks the New York clock (daylight saving handled) and skips anything not due.
+# A slot is claimed atomically in mtd_slots, so it posts at most once whatever triggers it.
+# Nothing posts while mtd_state.posting_enabled is not 'true'.
+on:
+  schedule:
+    - cron: "40 11,12 * * *"   # 07:40 New York (EDT 11:40 UTC / EST 12:40 UTC): backup for the 07:30 slot
+    - cron: "10 22,23 * * *"   # 18:10 New York (EDT 22:10 UTC / EST 23:10 UTC): backup for the 18:00 slot
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = full fetch/write/render/verify + test upload, nothing posted · scheduled = like a timed run · catch-up = post today's latest missed slot"
+        type: choice
+        options: [test, scheduled, catch-up]
+        default: test
+      kind:
+        description: "test mode only: what to build"
+        type: choice
+        options: [all, morning, evening, news, tip, diesel, reel]
+        default: all
+      slot:
+        description: "optional slot YYYY-MM-DDTHHMM (HHMM = 0730 or 1800), already opened"
+        type: string
+        default: ""
+      source:
+        description: "who triggered it (pg_cron, watchdog, manual)"
+        type: string
+        default: manual
+
+concurrency:
+  group: mytruckdaily-post
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+      mode: ${{ steps.gate.outputs.mode }}
+      slot: ${{ steps.gate.outputs.slot }}
+      kind: ${{ steps.gate.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Decide slot (New York time)
+        id: gate
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'scheduled' }}
+          SLOT: ${{ github.event_name == 'workflow_dispatch' && inputs.slot || '' }}
+          SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.source || 'github-cron' }}
+        run: python3 -m engine.gate
+
+  post:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUNBUFFERED: "1"
+      STATE_BACKEND: supabase
+      POST_TO_FACEBOOK: "false"
+      ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODELS: ${{ vars.GEMINI_MODELS }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && ffmpeg -version | head -1
+
+      - name: Run (test - nothing posted)
+        if: needs.gate.outputs.mode == 'test'
+        run: python -m engine.run --test --kind "${{ inputs.kind || 'all' }}"
+
+      - name: Run slot
+        if: needs.gate.outputs.mode != 'test'
+        run: python -m engine.run ${{ needs.gate.outputs.mode == 'catch-up' && '--catch-up' || '--scheduled' }} --slot "${{ needs.gate.outputs.slot }}"
+
+      - name: Keep rendered output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: output-${{ github.run_id }}
+          path: |
+            out/**/*.jpg
+            out/**/*.mp4
+            out/**/*_caption.txt
+            out/**/content.json
+          retention-days: 7
+          if-no-files-found: ignore

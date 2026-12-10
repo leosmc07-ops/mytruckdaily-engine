@@ -10,7 +10,8 @@ SW, SH = 1188, 2112            # pre-scaled source size (10% headroom for zoom)
 NSEG, XF = 5, 0.5              # clips, crossfade seconds
 SEG = (DUR + (NSEG - 1) * XF) / NSEG
 VO_START = 2.2
-R = CONTENT["reel"]
+R = CONTENT.get("reel", {})
+DATE = R.get("date_label", "Nov 26, 2026")      # shown in the intro and the lower third
 VOICE = "en-US-AndrewNeural"
 TMP = CACHE / "reel"
 TMP.mkdir(exist_ok=True)
@@ -137,6 +138,8 @@ def voiceover():
         follow = next((w["s"] for w in words if w["w"].lower() == "follow"), dur)
         if VO_START + dur <= DUR - 0.6 and VO_START + follow <= DUR - 3.2:
             break
+    else:
+        raise SystemExit(f"voiceover too long: {dur:.1f}s even at {rate} (max {DUR - 0.6 - VO_START:.1f}s); shorten the script")
     print(f"  VO {dur:.2f}s at {rate}, {len(words)} words, {len(segments)} segment(s)")
     toks = " ".join(segments).split()
     ti = 0
@@ -259,7 +262,7 @@ def lower_third():
         d.text((36, y), ln, font=hf, fill=WHITE)
         y += int(hf.size * 1.12)
     fs = font("Inter", "Medium", 22)
-    d.text((36, y + 12), f"via {R['source']}  ·  Nov 26, 2026", font=fs, fill=STEEL_L)
+    d.text((36, y + 12), f"via {R['source']}  ·  {DATE}", font=fs, fill=STEEL_L)
     return im.crop((0, 0, pw, ph + 2))
 
 
@@ -406,7 +409,7 @@ def intro_layer(t):
     ta = ease_out((t - 0.5) / 0.4) * (1 - out_p)
     if ta > 0:
         f = font("Montserrat", "Bold", 26)
-        txt = "US FREIGHT NEWS  ·  NOV 26, 2026"
+        txt = f"US FREIGHT NEWS  ·  {DATE.upper()}"
         tw = tracked_len(d, txt, f, 5)
         tl = Image.new("RGBA", (W, 60), (0, 0, 0, 0))
         tracked(ImageDraw.Draw(tl), ((W - tw) / 2, 10), txt, f, STEEL_L, 5)
@@ -454,7 +457,7 @@ def outro_layer(t, t0, base_frame):
     a4 = stag(0.85)
     if a4 > 0:
         f = font("Inter", "Medium", 26)
-        txt = f"Source: {R['source']}, SONAR data"
+        txt = R.get("source_line") or f"Source: {R['source']}"
         tw = d.textlength(txt, font=f)
         sl = Image.new("RGBA", (W, 50), (0, 0, 0, 0))
         ImageDraw.Draw(sl).text(((W - tw) / 2, 8), txt, font=f, fill=STEEL_L)
@@ -555,12 +558,11 @@ def mix_audio(voice, out_video, final, outro_t):
 
 
 def write_caption(path, keys):
+    """Caption: headline, body, hashtags, then the source and the media credits at the very end."""
     import media
-    lines = [R["headline"], "",
-             "Refrigerated truckload rejections hit about 23% this week, the highest of 2026 and roughly double a year ago. "
-             "Van spot rates average $3.59/mile, well above contract. Expect tighter capacity into the holidays.", "",
-             f"Source: {R['source']}, \"{R['source_title']}\" ({R['source_url']})", "",
-             "#trucking #freight #reefer #truckers #logistics #supplychain #owneroperator", ""]
+    lines = [R.get("caption_title") or R["headline"], "", R["caption_body"], "",
+             R.get("hashtags") or "#trucking #freight #truckers #logistics #supplychain #owneroperator", "",
+             f"Source: {R['source']}, \"{R['source_title']}\" ({R['source_url']})", ""]
     # media credits: bottom of the caption only (never on the video)
     lines += media.caption_credits(keys, extra=["Music: original composition (royalty-free)",
                                                 "Voice: synthetic (Microsoft Edge TTS)"])
@@ -577,7 +579,7 @@ def main(test=False):
     clips, credit_keys = prep_clips(test)
     vid = TMP / "video_only.mp4"
     render(clips, words, outro_t, vid)
-    final = (CACHE / "_test" / "reel_test.mp4") if test else (PREVIEW / "reel_reefer_capacity.mp4")
+    final = (CACHE / "_test" / "reel_test.mp4") if test else (PREVIEW / R.get("out_name", "reel_reefer_capacity.mp4"))
     final.parent.mkdir(exist_ok=True)
     mix_audio(voice, vid, final, outro_t)
     print("saved", final)

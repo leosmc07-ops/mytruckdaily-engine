@@ -67,7 +67,11 @@
           "fx": 0.5
         }
       }
-    ]
+    ],
+    "date_label": "Nov 26, 2026",
+    "source_line": "Source: FreightWaves, SONAR data",
+    "caption_body": "Refrigerated truckload rejections hit about 23% this week, the highest of 2026 and roughly double a year ago. Van spot rates average $3.59/mile, well above contract. Expect tighter capacity into the holidays.",
+    "hashtags": "#trucking #freight #reefer #truckers #logistics #supplychain #owneroperator"
   },
   "news": {
     "source": "FreightWaves",
@@ -123,7 +127,14 @@
       "commons": "File:An Evening Under the Stars (7798013056).jpg",
       "fx": 0.3,
       "fy": 0.5
-    }
+    },
+    "highlight": [
+      "december"
+    ],
+    "cta_highlight": [
+      "safe"
+    ],
+    "caption_body": "Serious truck crashes keep falling from their 2022 peak, but fewer carriers explain much of the drop. Fatal crashes fell fastest, down about 25%. The holiday stretch is still the riskiest time on the road. Swipe for the numbers."
   },
   "diesel": {
     "cover_photo": {

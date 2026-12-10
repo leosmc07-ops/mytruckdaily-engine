@@ -12,3 +12,4 @@ tmp/
 *.log
 .pytest_cache/
 supabase/.temp/
+data/

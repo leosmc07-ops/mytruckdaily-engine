@@ -1,0 +1,41 @@
+name: My Truck Daily alert
+
+# Dispatched by the Supabase watchdog (mtd_ops.alert) when a slot doesn't run, errors or gets stuck.
+# Emails ALERT_EMAIL through Resend (explicit User-Agent: Resend's edge blocks default library agents).
+# The run always fails on purpose, so GitHub's own "workflow failed" email reaches the account owner as well.
+on:
+  workflow_dispatch:
+    inputs:
+      subject:
+        type: string
+        required: true
+      message:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SUBJECT: ${{ inputs.subject }}
+      MESSAGE: ${{ inputs.message }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Email
+        run: |
+          pip install -q requests
+          python3 -c "import os, sys; from engine import alerts; sys.exit(0 if alerts.send(os.environ['SUBJECT'], os.environ['MESSAGE']) else 1)"
+      - name: Fail so GitHub emails the account
+        if: always()
+        run: |
+          echo "::error title=$SUBJECT::$MESSAGE"
+          exit 1
