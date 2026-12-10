@@ -13,6 +13,7 @@ VO_START = 2.2
 R = CONTENT.get("reel", {})
 DATE = R.get("date_label", "Nov 26, 2026")      # shown in the intro and the lower third
 VOICE = "en-US-AndrewNeural"
+TTS_WAIT = (10, 20, 40, 60, 90)   # seconds between TTS tries (~3.7 min in all): the service throttles cloud runners
 TMP = CACHE / "reel"
 TMP.mkdir(exist_ok=True)
 
@@ -105,7 +106,7 @@ def fade_segment(a, words):
     return a, lead
 
 
-def tts_retry(text, rate, out, tries=4):
+def tts_retry(text, rate, out, tries=6):
     """edge-tts now and then answers with no audio (NoAudioReceived) or drops the connection: retry with backoff."""
     import time
     for i in range(tries):
@@ -119,7 +120,7 @@ def tts_retry(text, rate, out, tries=4):
         if i == tries - 1:
             raise SystemExit(f"voiceover TTS failed {tries} times: {err}")
         print(f"  TTS attempt {i + 1} failed ({err}); retrying", flush=True)
-        time.sleep(4 * (i + 1))
+        time.sleep(TTS_WAIT[i])
 
 
 def build_voice(segments, rate):
@@ -127,6 +128,9 @@ def build_voice(segments, rate):
     parts, words, t = [], [], 0.0
     for k, text in enumerate(segments):
         mp3 = TMP / f"voice_{k}.mp3"
+        if k:
+            import time
+            time.sleep(1.0)                       # one request at a time, spaced out
         sw = tts_retry(text, rate, mp3)
         a = _decode(mp3)
         check_segment(a, sw, k)

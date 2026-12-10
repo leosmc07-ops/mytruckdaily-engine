@@ -48,7 +48,9 @@ A fatal Instagram error (invalid token, missing permission, rate limit) stops th
   from other outlets within 10 days). Stories that fail the checks three times are marked rejected.
 * Captions end with the source line, then the media credits (Pixabay / CC0 / CC BY with full attribution).
 * Photos and clips are picked automatically from Pixabay (Openverse / Wikimedia Commons as backup) and not reused
-  for the last 400 media items.
+  for the last 400 media items. Exception: only ~36 Pixabay clips pass the freight-truck filter, so when a reel has
+  fewer than 5 fresh clips it reuses the least recently used ones, starting later in the footage.
+* The reel voiceover (edge-tts) is retried 6 times over ~4 minutes; the service sometimes refuses cloud runners.
 
 ## Layout
 

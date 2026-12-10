@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import json
+
 import pytest
 
 from engine import run, slots, writer
@@ -235,3 +237,17 @@ def test_failed_slot_alerts_once_and_marks_error(fakes, monkeypatch):
     assert run.live("", False) == 1
     assert calls["status"] == "error" and "ffmpeg exploded" in calls["detail"]
     assert len(sent) == 1 and "NOT posted" in sent[0][1]
+
+
+def test_posted_media_move_to_the_end_of_recent(fakes, monkeypatch):
+    built = run.build_content
+
+    def build(ctx, att):
+        ctx.used_media = ["pixabay:2", "pixabay:9"]          # 2 is a reused clip, 9 is new
+        return built(ctx, att)
+
+    monkeypatch.setattr(run, "build_content", build)
+    st = store()
+    st.set_state({"recent_media": json.dumps(["pixabay:1", "pixabay:2", "pixabay:3"])})
+    run.run_slot(ctx_for("2026-12-10T1800", FakeIG()))
+    assert st.get_json("recent_media", []) == ["pixabay:1", "pixabay:3", "pixabay:2", "pixabay:9"]

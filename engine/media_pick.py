@@ -48,6 +48,7 @@ def truck_query(q: str) -> str:
 
 
 RECENT = 400
+CLIPS_PER_QUERY = 2  # spread a reel's clips across searches
 SEG = (30.0 + 4 * 0.5) / 5          # make_reel segment length (DUR, NSEG, XF)
 
 
@@ -95,13 +96,18 @@ def pick_photos(queries: List[str], n: int, avoid: set) -> List[dict]:
     return picked
 
 
-def pick_clips(queries: List[str], backups: List[dict], avoid: set, n: int = 5) -> List[dict]:
-    """n clip specs for make_reel: {"pixabay": id, "start": s, "fx": 0.5, "backup": {...Commons...}}."""
+def pick_clips(queries: List[str], backups: List[dict], avoid: set, n: int = 5, recent: List[str] = ()) -> List[dict]:
+    """n clip specs for make_reel: {"pixabay": id, "start": s, "fx": 0.5, "backup": {...Commons...}}.
+
+    Fresh clips first (at most CLIPS_PER_QUERY per search, then the rest), spread across the story's searches and
+    DEFAULT_CLIP_QUERIES. Pixabay has only a few dozen clips that pass clip_rank, so when there aren't n fresh
+    ones the least recently used clips are reused (oldest in `recent` first), starting later in the footage."""
     m = _media()
-    picked, seen = [], set(avoid)
+    order = {k: i for i, k in enumerate(recent)}
+    first, rest, used, seen = [], [], [], set()
     for q in list(dict.fromkeys([truck_query(x) for x in (queries or [])] + DEFAULT_CLIP_QUERIES)):
         try:
-            hits = m.pixabay_search_videos(q, per_page=40, min_width=1920)
+            hits = m.pixabay_search_videos(q, per_page=100, min_width=1920)
         except Exception as e:  # noqa: BLE001
             log(f"   pixabay video search failed for {q!r}: {str(e)[:120]}")
             continue
@@ -115,16 +121,25 @@ def pick_clips(queries: List[str], backups: List[dict], avoid: set, n: int = 5) 
             if key in seen or dur < SEG + 1.5 or not best or min(best["width"], best["height"]) < 1080:
                 continue
             seen.add(key)
-            start = round(min(2.0, (dur - SEG - 0.5) / 2), 1)
-            picked.append({"pixabay": h["id"], "start": max(start, 0.0), "fx": 0.5,
-                           "backup": backups[len(picked) % len(backups)]})
-            taken += 1
-            if len(picked) >= n:
-                return picked
-            if taken >= 2:
-                break
-    if len(picked) < n:
-        raise RuntimeError(f"found only {len(picked)} of {n} usable clips")
+            if key in avoid:
+                used.append((order.get(key, len(order)), h["id"], dur))
+            elif taken < CLIPS_PER_QUERY:
+                first.append((h["id"], dur))
+                taken += 1
+            else:
+                rest.append((h["id"], dur))
+    fresh = [(i, d, False) for i, d in first + rest]
+    reuse = [(i, d, True) for _, i, d in sorted(used)]          # least recently used first
+    chosen = (fresh + reuse)[:n]
+    if len(chosen) < n:
+        raise RuntimeError(f"found only {len(chosen)} of {n} usable clips")
+    if any(r for _, _, r in chosen):
+        log(f"   only {len(fresh)} fresh clip(s): reusing {sum(r for _, _, r in chosen)} least recently used")
+    picked = []
+    for vid, dur, reused in chosen:
+        room = max(dur - SEG - 0.5, 0.0)
+        start = room * 0.6 if reused and room > SEG else min(2.0, room / 2)    # reused: a later part of the clip
+        picked.append({"pixabay": vid, "start": round(start, 1), "fx": 0.5, "backup": backups[len(picked) % len(backups)]})
     return picked
 
 

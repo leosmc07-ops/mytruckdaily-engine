@@ -78,3 +78,22 @@ def test_clip_rank_on_real_pixabay_tags():
     ok = {i for i, t in REAL_TAGS.items() if media_pick.clip_rank(t) is not None}
     assert ok == {107330, 90727, 37377}
     assert media_pick.clip_rank(REAL_TAGS[90727]) == 0 < media_pick.clip_rank(REAL_TAGS[37377])
+
+
+def test_clips_reuse_least_recently_used(monkeypatch):
+    hits = [_video(i, "truck, highway", dur=40) for i in range(1, 8)]
+    fake = types.SimpleNamespace(pixabay_search_videos=lambda q, **kw: hits)
+    monkeypatch.setitem(sys.modules, "media", fake)
+    recent = [f"pixabay:{i}" for i in (5, 2, 7, 1, 3)]          # oldest first; 4 and 6 are fresh
+    clips = media_pick.pick_clips(["x"], [{"commons": "File:x.webm"}], set(recent), recent=recent)
+    assert [c["pixabay"] for c in clips] == [4, 6, 5, 2, 7]
+    fresh, reused = clips[0], clips[2]
+    assert fresh["start"] == 2.0 and reused["start"] > fresh["start"]      # reused clips start later in the footage
+    assert reused["start"] + media_pick.SEG <= 40
+
+
+def test_clips_fail_only_when_pool_is_too_small(monkeypatch):
+    hits = [_video(i, "truck, highway") for i in range(1, 5)]
+    monkeypatch.setitem(sys.modules, "media", types.SimpleNamespace(pixabay_search_videos=lambda q, **kw: hits))
+    with pytest.raises(RuntimeError, match="4 of 5"):
+        media_pick.pick_clips(["x"], [{"commons": "File:x.webm"}], {"pixabay:1"}, recent=["pixabay:1"])

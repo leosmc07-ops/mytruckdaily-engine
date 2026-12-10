@@ -73,6 +73,8 @@ class Ctx:
     llm: Gemini = field(default_factory=Gemini)
     stories: Optional[List[Story]] = None
     avoid_media: set = field(default_factory=set)
+    recent_media: List[str] = field(default_factory=list)   # media keys of past posts, oldest first
+    used_media: List[str] = field(default_factory=list)     # media keys of the attempt being built
     failures: List[str] = field(default_factory=list)
     ig: Optional[InstagramPublisher] = None
     upload: bool = True
@@ -162,11 +164,13 @@ def _photos(ctx: Ctx, queries: List[str], n: int) -> List[dict]:
         if sp.get("pixabay"):
             sp.update(bk[i % len(bk)])            # license-safe backup if the Pixabay download fails
     ctx.avoid_media |= set(media_keys(specs))
+    ctx.used_media += media_keys(specs)
     return specs
 
 
 def build_content(ctx: Ctx, att: Attempt) -> tuple:
     """(renderer kind, content dict, model, meta) for an attempt."""
+    ctx.used_media = []
     day = date_label(ctx.start)
     if att.plan == "news":
         n, model, _ = write_news(ctx.llm, att.story)
@@ -179,8 +183,9 @@ def build_content(ctx: Ctx, att: Attempt) -> tuple:
         return "news", {"news": n}, model, {"title": n["cover_headline"]}
     if att.plan == "reel":
         r, model, _ = write_reel(ctx.llm, att.story)
-        clips = pick_clips(r.pop("clip_queries"), _backups()["clips"], ctx.avoid_media)
+        clips = pick_clips(r.pop("clip_queries"), _backups()["clips"], ctx.avoid_media, recent=ctx.recent_media)
         ctx.avoid_media |= set(media_keys(clips))
+        ctx.used_media += media_keys(clips)
         r.update({"source": att.story.source, "source_title": att.story.title, "source_url": att.story.url,
                   "voiceover": r["voiceover"] + [FOLLOW_LINE], "clips": clips, "date_label": day,
                   "source_line": f"Source: {att.story.source}", "out_name": "reel.mp4"})
@@ -273,8 +278,10 @@ def record(ctx: Ctx, att: Attempt, kind: str, meta: dict, model: str, res, urls:
         state["tip_index"] = att.topic_index + 1
     if att.plan == "diesel":
         state["last_diesel_week"] = meta["week"]
-    recent = st.get_json("recent_media", [])
-    state["recent_media"] = json.dumps((recent + sorted(ctx.avoid_media - set(recent)))[-RECENT_MEDIA:])
+    # the posted media move to the end (most recent), so clips that must be reused go least-recently-used first
+    used = list(dict.fromkeys(ctx.used_media))
+    recent = [k for k in st.get_json("recent_media", []) if k not in used]
+    state["recent_media"] = json.dumps((recent + used)[-RECENT_MEDIA:])
     st.set_state(state)
 
 
@@ -293,9 +300,10 @@ def reject_story(ctx: Ctx, att: Attempt, reason: str) -> None:
 def run_slot(ctx: Ctx, override: str = "") -> dict:
     ctx.plan = choose_plan(ctx, override)
     try:
-        ctx.avoid_media = set(ctx.st.get_json("recent_media", []))
+        ctx.recent_media = list(ctx.st.get_json("recent_media", []))
     except Exception:  # noqa: BLE001
-        ctx.avoid_media = set()
+        ctx.recent_media = []
+    ctx.avoid_media = set(ctx.recent_media)
     log(f"slot {ctx.slot} ({ctx.kind}) plan={ctx.plan} mode={ctx.mode}")
     attempts = plan_attempts(ctx, ctx.plan)
     if not attempts:
