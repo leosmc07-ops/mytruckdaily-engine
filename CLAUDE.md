@@ -16,8 +16,8 @@ Read README.md first: it describes the schedule, the pipeline and where everythi
   `post.yml`, the tests and README together.
 - **Approved renderers:** don't change the look of `make_*.py` output without the owner's approval.
   `python make_news.py` with the default `content.json` must still produce the approved preview pixel for pixel.
-  Reels use the blurred-background fit (`FIT = "blur"` in make_reel.py, approved 2026-12-10); `"fit": "crop"` in the
-  reel content gives the old portrait crop.
+  Reels use the portrait crop (`FIT = "crop"` in make_reel.py, owner's choice 2026-12-10); `"fit": "blur"` in the
+  reel content gives the blurred-background fit.
 - **Number check is strict on purpose:** every figure must be in the source article; tips have no figures.
   Don't loosen it to get a post through.
 - Commit everything (code, migrations, docs) and push to `leosmc07-ops/mytruckdaily-engine` so nothing is lost.
