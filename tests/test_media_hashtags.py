@@ -97,3 +97,8 @@ def test_clips_fail_only_when_pool_is_too_small(monkeypatch):
     monkeypatch.setitem(sys.modules, "media", types.SimpleNamespace(pixabay_search_videos=lambda q, **kw: hits))
     with pytest.raises(RuntimeError, match="4 of 5"):
         media_pick.pick_clips(["x"], [{"commons": "File:x.webm"}], {"pixabay:1"}, recent=["pixabay:1"])
+
+
+def test_reel_fit_defaults_to_the_approved_crop():
+    import make_reel
+    assert make_reel.FIT == "crop"

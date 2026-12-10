@@ -13,6 +13,7 @@ VO_START = 2.2
 R = CONTENT.get("reel", {})
 DATE = R.get("date_label", "Nov 26, 2026")      # shown in the intro and the lower third
 VOICE = "en-US-AndrewNeural"
+FIT = R.get("fit", "crop")       # "crop" (approved): portrait crop at fx; "blur": whole clip over a blurred copy
 TTS_WAIT = (10, 20, 40, 60, 90)   # seconds between TTS tries (~3.7 min in all): the service throttles cloud runners
 TMP = CACHE / "reel"
 TMP.mkdir(exist_ok=True)
@@ -212,9 +213,17 @@ def prep_clips(test=False):
             keys.append(key)
         fx = cl.get("fx", 0.5)
         grade_f = cl.get("eq", "eq=contrast=1.06:saturation=0.92")
-        vf = (f"scale=-2:{SH}:flags=lanczos,crop={SW}:{SH}:(iw-{SW})*{fx}:0,"
-              f"fps={FPS},setsar=1,{grade_f}")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *src, "-t", f"{SEG + 0.1:.2f}", "-vf", vf,
+        if FIT == "blur":
+            # whole frame visible: the clip fitted to the width over a blurred, darkened full-bleed copy of itself
+            vf = (f"split[a][b];[a]scale=-2:{SH}:flags=lanczos,crop={SW}:{SH}:(iw-{SW})*{fx}:0,"
+                  f"boxblur=40:3,eq=brightness=-0.10:saturation=0.85[bg];"
+                  f"[b]scale={SW}:{SH}:force_original_aspect_ratio=decrease:flags=lanczos[fg];"
+                  f"[bg][fg]overlay=(W-w)/2:(H-h)/2,fps={FPS},setsar=1,{grade_f}")
+        else:
+            vf = (f"scale=-2:{SH}:flags=lanczos,crop={SW}:{SH}:(iw-{SW})*{fx}:0,"
+                  f"fps={FPS},setsar=1,{grade_f}")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *src, "-t", f"{SEG + 0.1:.2f}",
+                        "-filter_complex" if FIT == "blur" else "-vf", vf,
                         "-an", "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(out)],
                        check=True)
         n = ffprobe_dur(out)
