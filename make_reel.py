@@ -14,7 +14,7 @@ R = CONTENT.get("reel", {})
 DATE = R.get("date_label", "Nov 26, 2026")      # shown in the intro and the lower third
 VOICE = "en-US-AndrewNeural"
 FIT = R.get("fit", "crop")       # "crop" (approved): portrait crop at fx; "blur": whole clip over a blurred copy
-TTS_WAIT = (10, 20, 40, 60, 90)   # seconds between TTS tries (~3.7 min in all): the service throttles cloud runners
+TTS_WAIT = (8, 15)   # seconds between the 3 TTS tries; if all fail, the engine moves on to the next story
 TMP = CACHE / "reel"
 TMP.mkdir(exist_ok=True)
 
@@ -107,8 +107,8 @@ def fade_segment(a, words):
     return a, lead
 
 
-def tts_retry(text, rate, out, tries=6):
-    """edge-tts now and then answers with no audio (NoAudioReceived) or drops the connection: retry with backoff."""
+def tts_retry(text, rate, out, tries=3):
+    """edge-tts now and then answers with no audio (NoAudioReceived) or drops the connection: retry after a short wait."""
     import time
     for i in range(tries):
         try:
@@ -124,16 +124,42 @@ def tts_retry(text, rate, out, tries=6):
         time.sleep(TTS_WAIT[i])
 
 
+def _tokens(text):
+    return re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z]+)?", text)
+
+
+def split_points(words, segments):
+    """Word indexes where each segment after the first starts, in one TTS take of the whole script. Each cut goes
+    at the longest pause within 2 words of where the segment's word count says it should be."""
+    import itertools
+    exp = list(itertools.accumulate(len(_tokens(x)) for x in segments))      # expected start of segment k+1
+    cuts = []
+    for k, expected in enumerate(exp[:-1]):
+        prev = cuts[-1] if cuts else 0
+        nxt = exp[k + 1] if k + 1 < len(exp) - 1 else len(words)            # never reach past the next segment
+        lo, hi = max(prev + 1, expected - 2), min(len(words) - 1, expected + 2, nxt - 1)
+        if lo > hi:
+            cuts.append(min(max(expected, prev + 1), len(words) - 1))
+            continue
+        gap = lambda i: words[i]["s"] - (words[i - 1]["s"] + words[i - 1]["d"])
+        cuts.append(max(range(lo, hi + 1), key=lambda i: (gap(i), -abs(i - expected))))
+    return cuts
+
+
 def build_voice(segments, rate):
-    """TTS every segment, fade each one, join with silence gaps. Returns (wav path, words, duration)."""
+    """One TTS request for the whole script, split at the sentence pauses into the segments, each faded and joined
+    with a short silence gap. Returns (wav path, words, duration)."""
+    mp3 = TMP / "voice_all.mp3"
+    all_words = tts_retry(" ".join(x.strip() for x in segments), rate, mp3)
+    audio = _decode(mp3)
+    cuts = split_points(all_words, segments)
+    bounds = [0] + [int((all_words[i - 1]["s"] + all_words[i - 1]["d"] + all_words[i]["s"]) / 2 * VO_SR) for i in cuts]         + [len(audio)]
+    widx = [0] + cuts + [len(all_words)]
     parts, words, t = [], [], 0.0
-    for k, text in enumerate(segments):
-        mp3 = TMP / f"voice_{k}.mp3"
-        if k:
-            import time
-            time.sleep(1.0)                       # one request at a time, spaced out
-        sw = tts_retry(text, rate, mp3)
-        a = _decode(mp3)
+    for k in range(len(bounds) - 1):
+        a = audio[bounds[k]:bounds[k + 1]].copy()
+        t0 = bounds[k] / VO_SR
+        sw = [{**w, "s": w["s"] - t0} for w in all_words[widx[k]:widx[k + 1]]]
         check_segment(a, sw, k)
         a, lead = fade_segment(a, sw)
         if k:

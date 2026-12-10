@@ -50,7 +50,8 @@ A fatal Instagram error (invalid token, missing permission, rate limit) stops th
 * Photos and clips are picked automatically from Pixabay (Openverse / Wikimedia Commons as backup) and not reused
   for the last 400 media items. Exception: only ~36 Pixabay clips pass the freight-truck filter, so when a reel has
   fewer than 5 fresh clips it reuses the least recently used ones, starting later in the footage.
-* The reel voiceover (edge-tts) is retried 6 times over ~4 minutes; the service sometimes refuses cloud runners.
+* The reel voiceover is one edge-tts request for the whole script, split at the sentence pauses. It is tried 3 times
+  (8 s, then 15 s wait); if the service still refuses, the reel moves on to the next story.
 
 ## Layout
 
